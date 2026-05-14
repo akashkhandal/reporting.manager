@@ -1,0 +1,613 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <title>Ad Ops Dashboard</title>
+    <script src="https://cdn.jsdelivr.net/npm/xlsx/dist/xlsx.full.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+
+    <style>
+        :root {
+            --bg:        #f0f2f5;
+            --surface:   #ffffff;
+            --surface2:  #f5f7fa;
+            --border:    #e2e6ed;
+            --accent:    #2563eb;
+            --accent2:   #7c3aed;
+            --green:     #059669;
+            --red:       #dc2626;
+            --yellow:    #d97706;
+            --text:      #111827;
+            --muted:     #6b7280;
+            --radius:    12px;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            font-family: 'DM Sans', sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            min-height: 100vh;
+            padding: 28px 32px;
+        }
+
+        .header {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 28px;
+        }
+
+        .header-icon {
+            width: 40px; height: 40px;
+            background: linear-gradient(135deg, var(--accent), var(--accent2));
+            border-radius: 10px;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 18px;
+        }
+
+        .header h1 { font-size: 22px; font-weight: 600; letter-spacing: -0.3px; }
+        .header span { font-size: 13px; color: var(--muted); font-weight: 400; }
+
+        .drop-zone {
+            border: 1.5px dashed var(--border);
+            border-radius: var(--radius);
+            padding: 28px;
+            text-align: center;
+            background: var(--surface);
+            cursor: pointer;
+            transition: border-color 0.2s, background 0.2s;
+            margin-bottom: 20px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.06);
+        }
+
+        .drop-zone:hover, .drop-zone.drag-over {
+            border-color: var(--accent);
+            background: rgba(37,99,235,0.04);
+        }
+
+        .drop-zone .dz-icon { font-size: 28px; margin-bottom: 8px; }
+        .drop-zone p { font-size: 14px; color: var(--muted); }
+        .drop-zone p b { color: var(--accent); font-weight: 500; }
+
+        .filter-bar {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            padding: 16px 20px;
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+            align-items: flex-end;
+            margin-bottom: 20px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.06);
+        }
+
+        .filter-group { display: flex; flex-direction: column; }
+
+        .filter-group label {
+            font-size: 11px;
+            color: var(--muted);
+            text-transform: uppercase;
+            letter-spacing: 0.8px;
+            margin-bottom: 5px;
+            font-weight: 500;
+        }
+
+        input[type="date"],
+        input[type="text"],
+        select {
+            background: var(--surface2);
+            border: 1px solid var(--border);
+            color: var(--text);
+            border-radius: 8px;
+            padding: 8px 12px;
+            font-size: 13px;
+            font-family: 'DM Sans', sans-serif;
+            outline: none;
+            transition: border-color 0.2s;
+            min-width: 130px;
+        }
+
+        input[type="date"]:focus,
+        input[type="text"]:focus,
+        select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(37,99,235,0.1); }
+
+        select option { background: var(--surface); }
+
+        .btn {
+            padding: 9px 20px;
+            border-radius: 8px;
+            border: none;
+            font-family: 'DM Sans', sans-serif;
+            font-size: 13px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: opacity 0.2s, transform 0.1s;
+            white-space: nowrap;
+        }
+
+        .btn:active { transform: scale(0.97); }
+        .btn-primary { background: var(--accent); color: #fff; }
+        .btn-secondary { background: var(--surface2); color: var(--text); border: 1px solid var(--border); }
+        .btn:hover { opacity: 0.85; }
+
+        .btn-group { display: flex; gap: 8px; margin-left: auto; }
+
+        .alert-bar { margin-bottom: 16px; }
+
+        .alert, .info-box {
+            padding: 11px 16px;
+            border-radius: 8px;
+            font-size: 13px;
+            margin-bottom: 8px;
+        }
+
+        .alert {
+            background: rgba(220,38,38,0.07);
+            border: 1px solid rgba(220,38,38,0.2);
+            color: #b91c1c;
+        }
+
+        .info-box {
+            background: rgba(37,99,235,0.06);
+            border: 1px solid rgba(37,99,235,0.18);
+            color: #1d4ed8;
+        }
+
+        .cards {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 14px;
+            margin-bottom: 24px;
+        }
+
+        .card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            padding: 20px 22px;
+            position: relative;
+            overflow: hidden;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.06);
+        }
+
+        .card::before {
+            content: '';
+            position: absolute;
+            top: 0; left: 0; right: 0;
+            height: 3px;
+        }
+
+        .card.impressions::before { background: var(--accent); }
+        .card.clicks::before      { background: var(--green); }
+        .card.ctr::before         { background: var(--accent2); }
+
+        .card-label {
+            font-size: 11px;
+            text-transform: uppercase;
+            letter-spacing: 0.9px;
+            color: var(--muted);
+            margin-bottom: 10px;
+            font-weight: 500;
+        }
+
+        .card-value {
+            font-family: 'DM Mono', monospace;
+            font-size: 30px;
+            font-weight: 500;
+            letter-spacing: -1px;
+        }
+
+        .card.impressions .card-value { color: var(--accent); }
+        .card.clicks .card-value      { color: var(--green); }
+        .card.ctr .card-value         { color: var(--accent2); }
+
+        .section {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            margin-bottom: 20px;
+            overflow: hidden;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.06);
+        }
+
+        .section-header {
+            padding: 14px 20px;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 13px;
+            font-weight: 600;
+            background: var(--surface2);
+        }
+
+        .dot {
+            width: 7px; height: 7px;
+            border-radius: 50%;
+            background: var(--accent);
+            flex-shrink: 0;
+        }
+
+        .badge {
+            background: var(--border);
+            color: var(--muted);
+            font-size: 11px;
+            padding: 2px 9px;
+            border-radius: 20px;
+            margin-left: auto;
+            font-family: 'DM Mono', monospace;
+        }
+
+        .table-wrap { overflow-x: auto; }
+
+        table { width: 100%; border-collapse: collapse; font-size: 13px; }
+
+        thead th {
+            background: var(--surface2);
+            color: var(--muted);
+            font-weight: 600;
+            font-size: 11px;
+            text-transform: uppercase;
+            letter-spacing: 0.6px;
+            padding: 10px 14px;
+            text-align: left;
+            border-bottom: 1px solid var(--border);
+            white-space: nowrap;
+        }
+
+        tbody tr { border-bottom: 1px solid var(--border); transition: background 0.12s; }
+        tbody tr:last-child { border-bottom: none; }
+        tbody tr:hover { background: #f8faff; }
+
+        tbody td {
+            padding: 9px 14px;
+            color: var(--text);
+            font-family: 'DM Mono', monospace;
+            font-size: 12px;
+            white-space: nowrap;
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 40px 20px;
+            color: var(--muted);
+            font-size: 13px;
+        }
+
+        .empty-state .empty-icon { font-size: 30px; margin-bottom: 8px; }
+
+        @media (max-width: 768px) {
+            .cards { grid-template-columns: 1fr; }
+            body { padding: 16px; }
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="header">
+    <div class="header-icon">📊</div>
+    <div>
+        <h1>Ad Ops Dashboard</h1>
+        <span>DCM Report Analyzer</span>
+    </div>
+</div>
+
+<div class="drop-zone" id="dropZone">
+    <div class="dz-icon">📂</div>
+    <p>Drag & drop your <b>Excel</b> or <b>ZIP</b> files here, or <b>click to browse</b></p>
+    <input type="file" id="fileInput" multiple style="display:none">
+</div>
+
+<div class="filter-bar">
+    <div class="filter-group">
+        <label>Start Date</label>
+        <input type="date" id="startDate">
+    </div>
+    <div class="filter-group">
+        <label>End Date</label>
+        <input type="date" id="endDate">
+    </div>
+    <div class="filter-group">
+        <label>Placement IDs</label>
+        <input type="text" id="placementId" placeholder="e.g. 123, 456, 789" style="min-width:200px">
+    </div>
+    <div class="filter-group">
+        <label>Advertiser</label>
+        <select id="advertiserDropdown"><option value="">All</option></select>
+    </div>
+    <div class="filter-group">
+        <label>Campaign</label>
+        <select id="campaignDropdown"><option value="">All</option></select>
+    </div>
+    <div class="filter-group">
+        <label>Report</label>
+        <select id="reportDropdown"><option value="">All</option></select>
+    </div>
+    <div class="btn-group">
+        <button class="btn btn-primary" onclick="applyFilters()">Apply Filters</button>
+        <button class="btn btn-secondary" onclick="exportExcel()">⬇ Export</button>
+    </div>
+</div>
+
+<div class="alert-bar">
+    <div id="missingAlert"></div>
+    <div id="dedupeInfo"></div>
+</div>
+
+<div class="cards">
+    <div class="card impressions">
+        <div class="card-label">Total Impressions</div>
+        <div class="card-value" id="impressionsVal">—</div>
+    </div>
+    <div class="card clicks">
+        <div class="card-label">Total Clicks</div>
+        <div class="card-value" id="clicksVal">—</div>
+    </div>
+    <div class="card ctr">
+        <div class="card-label">CTR</div>
+        <div class="card-value" id="ctrVal">—</div>
+    </div>
+</div>
+
+<div class="section">
+    <div class="section-header">
+        <div class="dot" style="background:var(--green)"></div>
+        Placement-Level Impressions
+    </div>
+    <div style="padding:16px 20px" id="placementTable">
+        <div class="empty-state">
+            <div class="empty-icon">🎯</div>
+            Enter Placement IDs above to see breakdown
+        </div>
+    </div>
+</div>
+
+<div class="section">
+    <div class="section-header">
+        <div class="dot"></div>
+        Raw Data
+        <span class="badge" id="rowCountBadge">0 rows</span>
+    </div>
+    <div class="table-wrap">
+        <div id="table">
+            <div class="empty-state">
+                <div class="empty-icon">📋</div>
+                Upload a report to see data
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+let fullData = [];
+let filteredData = [];
+let reportList = new Set();
+let advertiserList = new Set();
+let campaignList = new Set();
+let processedFiles = new Set();
+let seenRows = new Set();
+
+const dropZone = document.getElementById("dropZone");
+dropZone.onclick = () => document.getElementById("fileInput").click();
+dropZone.addEventListener("dragover", e => { e.preventDefault(); dropZone.classList.add("drag-over"); });
+dropZone.addEventListener("dragleave", () => dropZone.classList.remove("drag-over"));
+dropZone.addEventListener("drop", e => { e.preventDefault(); dropZone.classList.remove("drag-over"); handleFiles(e.dataTransfer.files); });
+document.getElementById("fileInput").addEventListener("change", e => handleFiles(e.target.files));
+
+async function handleFiles(files) {
+    fullData = [];
+    reportList.clear(); advertiserList.clear(); campaignList.clear();
+    processedFiles.clear(); seenRows.clear();
+
+    let skippedFiles = [], skippedRows = 0;
+
+    for (let file of files) {
+        if (processedFiles.has(file.name)) { skippedFiles.push(file.name); continue; }
+        processedFiles.add(file.name);
+        if (file.name.endsWith(".zip")) {
+            const r = await handleZip(file); skippedRows += r.skippedRows;
+        } else {
+            const r = await processExcel(file); skippedRows += r.skippedRows;
+        }
+    }
+
+    populateDropdowns();
+    renderTable(fullData);
+    showDedupeInfo(skippedFiles, skippedRows);
+}
+
+async function handleZip(file) {
+    const zip = await JSZip.loadAsync(file);
+    const promises = [];
+    let totalSkipped = 0;
+
+    zip.forEach((relativePath, zipEntry) => {
+        if (!zipEntry.dir && zipEntry.name.match(/\.(xlsx|xls)$/)) {
+            const baseName = zipEntry.name.split("/").pop();
+            if (processedFiles.has(baseName)) return;
+            processedFiles.add(baseName);
+            promises.push(zipEntry.async("arraybuffer").then(data => processWorkbook(data, baseName)));
+        }
+    });
+
+    const results = await Promise.all(promises);
+    results.forEach(r => { if (r) totalSkipped += r.skippedRows; });
+    return { skippedRows: totalSkipped };
+}
+
+function processExcel(file) {
+    return new Promise(resolve => {
+        const reader = new FileReader();
+        reader.onload = e => resolve(processWorkbook(e.target.result, file.name));
+        reader.readAsArrayBuffer(file);
+    });
+}
+
+function processWorkbook(data, fileName) {
+    const wb = XLSX.read(data, { type: 'array' });
+    const sheet = wb.Sheets[wb.SheetNames[0]];
+    const rows = XLSX.utils.sheet_to_json(sheet, { header: 1 });
+
+    let headers = [], startIndex = 0, skippedRows = 0;
+
+    for (let i = 0; i < rows.length; i++) {
+        if (rows[i].includes("Placement ID")) {
+            headers = rows[i];
+            startIndex = i + 1;
+            break;
+        }
+    }
+
+    // ── FIX: build a dedup key using ALL identity fields so that two rows
+    //    belonging to different Ads or Creatives under the same Placement on
+    //    the same date (but coincidentally equal impressions/clicks) are NOT
+    //    treated as duplicates.
+    //
+    //    Key = every header value joined, so a row is only skipped when it is
+    //    a byte-for-byte copy of a row already seen (e.g. the same file
+    //    uploaded twice, or an overlapping ZIP).
+    // ──────────────────────────────────────────────────────────────────────
+    for (let i = startIndex; i < rows.length; i++) {
+        let row = rows[i];
+        if (!row || row.length === 0) continue;
+
+        let obj = {};
+        headers.forEach((h, idx) => obj[h] = row[idx]);
+
+        if (!obj["Placement ID"] || !obj["Date"]) continue;
+
+        // Build key from ALL columns — catches true file-level duplicates
+        // while preserving rows that differ in any field (Ad, Creative, etc.)
+        const rowKey = headers
+            .map(h => String(obj[h] ?? "").trim())
+            .join("||");
+
+        if (seenRows.has(rowKey)) { skippedRows++; continue; }
+        seenRows.add(rowKey);
+
+        obj["Report"] = obj["Report Name"] || fileName;
+        reportList.add(obj["Report"]);
+        if (obj["Advertiser"]) advertiserList.add(obj["Advertiser"]);
+        if (obj["Campaign"]) campaignList.add(obj["Campaign"]);
+        fullData.push(obj);
+    }
+
+    return { skippedRows };
+}
+
+function populateDropdowns() {
+    populate("reportDropdown", reportList);
+    populate("advertiserDropdown", advertiserList);
+    populate("campaignDropdown", campaignList);
+}
+
+function populate(id, list) {
+    let el = document.getElementById(id);
+    el.innerHTML = `<option value="">All</option>`;
+    list.forEach(v => el.innerHTML += `<option value="${v}">${v}</option>`);
+}
+
+function parseDate(value) {
+    if (!value) return null;
+    if (!isNaN(value)) {
+        let d = new Date(new Date(1899, 11, 30).getTime() + value * 86400000);
+        return new Date(d.getFullYear(), d.getMonth(), d.getDate());
+    }
+    let d = new Date(value);
+    if (!isNaN(d)) return new Date(d.getFullYear(), d.getMonth(), d.getDate());
+    let parts = String(value).split(/[-\/]/);
+    if (parts.length === 3) return new Date(parts[2], parts[1] - 1, parts[0]);
+    return null;
+}
+
+function applyFilters() {
+    let start = document.getElementById("startDate").value;
+    let end = document.getElementById("endDate").value;
+    let sd = start ? new Date(new Date(start).getFullYear(), new Date(start).getMonth(), new Date(start).getDate()) : null;
+    let ed = end   ? new Date(new Date(end).getFullYear(),   new Date(end).getMonth(),   new Date(end).getDate())   : null;
+
+    let placements = document.getElementById("placementId").value.split(",").map(p => p.trim()).filter(p => p);
+    let advertiser = document.getElementById("advertiserDropdown").value;
+    let campaign   = document.getElementById("campaignDropdown").value;
+    let report     = document.getElementById("reportDropdown").value;
+
+    filteredData = fullData.filter(r => {
+        let d = parseDate(r.Date);
+        if (!d) return false;
+        return (!sd || d >= sd) && (!ed || d <= ed) &&
+               (placements.length === 0 || placements.includes(String(r["Placement ID"]))) &&
+               (!advertiser || r["Advertiser"] === advertiser) &&
+               (!campaign   || r["Campaign"]   === campaign) &&
+               (!report     || r["Report"]     === report);
+    });
+
+    updateCards(filteredData);
+    renderPlacementTable(filteredData, placements);
+    renderTable(filteredData);
+    detectMissingDates(filteredData, sd, ed);
+}
+
+function updateCards(data) {
+    let imp = data.reduce((a, b) => a + Number(b.Impressions || 0), 0);
+    let clk = data.reduce((a, b) => a + Number(b.Clicks || 0), 0);
+    let ctr = imp ? (clk / imp).toFixed(4) : "0.0000";
+    document.getElementById("impressionsVal").textContent = imp.toLocaleString();
+    document.getElementById("clicksVal").textContent = clk.toLocaleString();
+    document.getElementById("ctrVal").textContent = ctr;
+}
+
+function renderPlacementTable(data, placements) {
+    if (placements.length === 0) {
+        placementTable.innerHTML = `<div class="empty-state"><div class="empty-icon">🎯</div>Enter Placement IDs above to see breakdown</div>`;
+        return;
+    }
+    let map = {};
+    placements.forEach(p => map[p] = 0);
+    data.forEach(r => { let pid = String(r["Placement ID"]); if (map.hasOwnProperty(pid)) map[pid] += Number(r.Impressions || 0); });
+
+    let html = `<div class="table-wrap"><table><thead><tr><th>Placement ID</th><th>Impressions</th></tr></thead><tbody>`;
+    for (let p in map) html += `<tr><td>${p}</td><td>${map[p].toLocaleString()}</td></tr>`;
+    placementTable.innerHTML = html + `</tbody></table></div>`;
+}
+
+function detectMissingDates(data, startDate, endDate) {
+    if (!startDate || !endDate) { missingAlert.innerHTML = ""; return; }
+    let present = new Set();
+    data.forEach(r => { let d = parseDate(r.Date); if (d) present.add(d.toDateString()); });
+    let missing = [], cur = new Date(startDate);
+    while (cur <= endDate) { if (!present.has(cur.toDateString())) missing.push(new Date(cur)); cur.setDate(cur.getDate() + 1); }
+    missingAlert.innerHTML = missing.length
+        ? `<div class="alert">⚠️ Missing data for: ${missing.map(d => d.toISOString().split("T")[0]).join(", ")}</div>` : "";
+}
+
+function showDedupeInfo(skippedFiles, skippedRows) {
+    let msgs = [];
+    if (skippedFiles.length) msgs.push(`🗂 Skipped duplicate files: <b>${skippedFiles.join(", ")}</b>`);
+    if (skippedRows > 0) msgs.push(`🔁 Skipped <b>${skippedRows}</b> fully duplicate row(s)`);
+    document.getElementById("dedupeInfo").innerHTML = msgs.length ? `<div class="info-box">${msgs.join(" &nbsp;·&nbsp; ")}</div>` : "";
+}
+
+function renderTable(data) {
+    document.getElementById("rowCountBadge").textContent = `${data.length.toLocaleString()} rows`;
+    if (!data.length) { table.innerHTML = `<div class="empty-state"><div class="empty-icon">📋</div>No data to display</div>`; return; }
+    let headers = Object.keys(data[0]);
+    let html = `<table><thead><tr>${headers.map(h => `<th>${h}</th>`).join("")}</tr></thead><tbody>`;
+    data.forEach(r => { html += `<tr>${headers.map(h => `<td>${r[h] ?? ""}</td>`).join("")}</tr>`; });
+    table.innerHTML = html + `</tbody></table>`;
+}
+
+function exportExcel() {
+    if (!filteredData.length) return alert("No data to export");
+    let ws = XLSX.utils.json_to_sheet(filteredData);
+    let wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, "Filtered");
+    XLSX.writeFile(wb, "filtered_report.xlsx");
+}
+</script>
+
+</body>
+</html>
